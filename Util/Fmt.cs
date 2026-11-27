@@ -22,8 +22,8 @@ static class Fmt
     public static string Usd(double v) => double.IsNaN(v) ? "n/a" : v >= 1e6 ? $"${v / 1e6:0.##}M" : v >= 1e3 ? $"${v / 1e3:0.#}K" : $"${v:0}";
     public static string Num(double v, string format = "0.##") => double.IsNaN(v) ? "n/a" : v.ToString(format, CultureInfo.InvariantCulture);
     public static string Short(string? address) => address is null ? "-" : address.Length > 12 ? $"{address[..4]}…{address[^4..]}" : address;
-    public static string Time(DateTimeOffset t) => t.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'");
-    public static string Date(DateTimeOffset t) => t.UtcDateTime.ToString("yyyy-MM-dd");
+    public static string Time(DateTimeOffset? t) => t is { } v && v.ToUnixTimeSeconds() > 0 ? v.UtcDateTime.ToString("yyyy-MM-dd HH:mm 'UTC'") : "unknown";
+    public static string Date(DateTimeOffset? t) => t is { } v && v.ToUnixTimeSeconds() > 0 ? v.UtcDateTime.ToString("yyyy-MM-dd") : "unknown";
 
     /// <summary>Solscan link in Markdown, shortened label.</summary>
     public static string Acct(string? address, string? label = null) =>

@@ -1,7 +1,6 @@
 using System.Collections.Concurrent;
 using DevTrace.Helius;
 using DevTrace.Solana;
-using DevTrace.Util;
 
 namespace DevTrace.Analysis;
 
@@ -22,6 +21,8 @@ sealed class WalletHistory
     public List<PricePoint> PricePoints { get; init; } = new();
     public List<TxSummary> Earliest { get; init; } = new();
     public Funding? FirstFunding { get; init; }
+    /// <summary>Transactions this wallet signed together with other wallets.</summary>
+    public List<CoSignObs> CoSigned { get; init; } = new();
     public DateTimeOffset? First { get; init; }
     public DateTimeOffset? Last { get; init; }
 
@@ -34,6 +35,7 @@ sealed class WalletHistory
         var points = new ConcurrentBag<PricePoint>();
         var summaries = new ConcurrentBag<TxSummary>();
         var fundings = new ConcurrentBag<(long Slot, int Index, Funding Funding)>();
+        var coSigned = new ConcurrentBag<CoSignObs>();
 
         Parallel.ForEach(cache.Lines, raw =>
         {
@@ -48,9 +50,10 @@ sealed class WalletHistory
             foreach (var p in Extract.PricePoints(tx, _ => false)) points.Add(p);
             summaries.Add(new TxSummary(tx.Signature, tx.Slot, tx.Time, Describe(tx, wallet, txLaunches, txLegs, txTransfers)));
             if (Extract.FirstFunding(new[] { tx }, wallet) is { } f) fundings.Add((tx.Slot, tx.Index, f));
+            foreach (var c in Extract.CoSigners(tx)) coSigned.Add(c);
         });
 
-        var ordered = summaries.OrderBy(s => s.Slot).ToList();
+        var ordered = summaries.OrderBy(s => s.Slot).ThenBy(s => s.Signature, StringComparer.Ordinal).ToList();
         return new WalletHistory
         {
             Address = wallet,
@@ -58,10 +61,11 @@ sealed class WalletHistory
             Complete = cache.Meta.Complete,
             Capped = cache.Meta.Capped,
             Launches = launches.OrderBy(l => l.Slot).ThenBy(l => l.Index).ToList(),
-            Legs = legs.OrderBy(l => l.Slot).ThenBy(l => l.Index).ToList(),
-            Transfers = transfers.OrderBy(t => t.Time).ToList(),
+            Legs = legs.OrderBy(l => l.Slot).ThenBy(l => l.Index).ThenBy(l => l.Signature, StringComparer.Ordinal).ToList(),
+            Transfers = transfers.OrderBy(t => t.Time).ThenBy(t => t.Signature, StringComparer.Ordinal).ToList(),
             PricePoints = points.ToList(),
             Earliest = ordered.Take(40).ToList(),
+            CoSigned = coSigned.ToList(),
             FirstFunding = cache.Meta.Complete ? fundings.OrderBy(f => f.Slot).ThenBy(f => f.Index).Select(f => f.Funding).FirstOrDefault() : null,
             First = ordered.Count > 0 ? ordered[0].Time : null,
             Last = ordered.Count > 0 ? ordered[^1].Time : null,

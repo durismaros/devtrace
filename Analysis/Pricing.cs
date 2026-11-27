@@ -1,5 +1,4 @@
 using DevTrace.Solana;
-using DevTrace.Util;
 
 namespace DevTrace.Analysis;
 
@@ -76,8 +75,8 @@ sealed class Pricing
     {
         unpriced = false;
         if (leg.PureTransfer && leg.Counterparty is { } cp)
-            return leg.TokenDelta < 0 ? new TokenMove(leg.Mint, leg.Wallet, cp, -leg.TokenDelta, leg.Signature, leg.Time)
-                                      : new TokenMove(leg.Mint, cp, leg.Wallet, leg.TokenDelta, leg.Signature, leg.Time);
+            return leg.TokenDelta < 0 ? new TokenMove(leg.Mint, leg.Wallet, cp, -leg.TokenDelta, leg.Signature, leg.Slot, leg.Index, leg.Time)
+                                      : new TokenMove(leg.Mint, cp, leg.Wallet, leg.TokenDelta, leg.Signature, leg.Slot, leg.Index, leg.Time);
 
         double quoteValue = leg.SolDelta;
         string quote = "SOL";

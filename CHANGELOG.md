@@ -6,6 +6,38 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 1.1.0 — 2026-11-28
+
+Accuracy release: proof of common control, relay-aware funding and a reconciled view of who profits.
+
+### Added
+
+- Common-control detection from co-signed transactions, ignoring hub signers such as relayers.
+- Funding sources that skip one-time relay wallets, up to 3 hops.
+- Bundler, support and operator roles for linked wallets.
+- Classification of payments around launches into launcher fees and dev-buy routing.
+- Detection of launcher fees flowing back to the dev.
+- Balance check that reconciles the dev's result with its current balance.
+- Support-wallet loss estimate, compared with the refills they receive.
+- Per-account reading of X links: the dev's own account or sniped posts.
+- Built-in labels for common exchange hot wallets and Axiom Rewards.
+- `common_control.csv` and `payment_recipients.csv`, plus new columns in `funding.csv` and `wallets.csv`.
+- Synthetic dataset and Helius mock for offline and online testing.
+
+### Changed
+
+- Code reorganized into `Model/`, `Collect/`, `Analysis/` and `Report/`, with one file per report section.
+- Group results distinguish complete from incomplete trading windows and separate sells without visible backing.
+
+### Fixed
+
+- Peak market cap could be set by a single mispriced trade. A minimum trade size and a median filter now apply.
+- Missing block times showed as 1970 instead of "unknown".
+- Dust payers could make a private launcher look commercial.
+- Dev buys paid through a routing wallet were not counted as a cost.
+
+---
+
 ## 1.0.0 — 2026-11-26
 
 Initial release.

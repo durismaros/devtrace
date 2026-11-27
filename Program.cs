@@ -3,7 +3,6 @@ using DevTrace;
 using DevTrace.Analysis;
 using DevTrace.Helius;
 using DevTrace.Report;
-using DevTrace.Util;
 
 CultureInfo.DefaultThreadCurrentCulture = CultureInfo.InvariantCulture;
 CultureInfo.CurrentCulture = CultureInfo.InvariantCulture;
@@ -46,8 +45,9 @@ try
         File.WriteAllText(Path.Combine(outDir, "graph.dot"), Graph.Dot(inv, cluster));
 
         Console.WriteLine();
-        Log.Info($"Launches: {inv.AllLaunches.Count:N0} (analysed {inv.Analyzed.Count:N0}) | operators: {inv.Wallets.Values.Count(w => w.Role == Role.Operator)} confirmed, " +
-                 $"{inv.Wallets.Values.Count(w => w.Role == Role.LikelyOperator)} likely | recurring bots: {inv.Wallets.Values.Count(w => w.Role == Role.RecurringBot)}");
+        int Count(Role r) => inv.Wallets.Values.Count(w => w.Role == r);
+        Log.Info($"Launches: {inv.AllLaunches.Count:N0} (analysed {inv.Analyzed.Count:N0}) | bundlers {Count(Role.Bundler)}, support {Count(Role.Support)}, " +
+                 $"operators {Count(Role.Operator)}, likely {Count(Role.LikelyOperator)} | recurring bots {Count(Role.RecurringBot)} | dev result {Fmt.SSol(inv.Economics.Total)}");
         if (client is not null) Log.Info($"Helius: {client.Calls:N0} requests, ~{client.Credits:N0} credits.");
         Log.Info($"Report: {Path.GetFullPath(reportPath)}");
         Log.Info($"CSVs and graph.dot: {Path.GetFullPath(outDir)}");

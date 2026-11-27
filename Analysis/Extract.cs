@@ -2,9 +2,6 @@ using DevTrace.Solana;
 
 namespace DevTrace.Analysis;
 
-/// <summary>Observed exchange rate: <see cref="SolPerToken"/> SOL for one unit of <see cref="Mint"/>.</summary>
-sealed record PricePoint(string Mint, long Ts, double SolPerToken);
-
 /// <summary>Turns decoded transactions into launches, legs, transfers and price observations.</summary>
 static class Extract
 {
@@ -47,7 +44,7 @@ static class Extract
                 JitoTipSol = payments.Where(p => Known.JitoTips.Contains(p.To)).Sum(p => p.Sol),
                 RentSol = rentKept,
                 Payments = payments.Where(p => !Known.JitoTips.Contains(p.To)).Select(p => (p.To, p.Sol)).ToList(),
-                CoSigners = tx.Signers.Where(s => s != dev && s != mint).ToList(),
+                CoSigners = tx.WalletSigners().Where(s => s != dev).ToList(),
                 BundledInCreateTx = tx.HoldersChanged(mint).Where(h => h.Owner != dev && h.Delta > 0 && tx.IsSigner(h.Owner)).Select(h => h.Owner).ToList(),
                 Programs = tx.TopPrograms.Where(p => !Known.Plumbing.Contains(p)).ToList(),
                 OtherLegs = (tx.TokenDeltas.GetValueOrDefault(dev) ?? new()).Where(kv => kv.Key != mint && kv.Key != Known.Wsol).ToDictionary(kv => kv.Key, kv => kv.Value),
@@ -142,6 +139,16 @@ static class Extract
         }
     }
 
+    /// <summary>Pairs of wallets that signed the same transaction (common control).</summary>
+    public static IEnumerable<CoSignObs> CoSigners(ParsedTx tx)
+    {
+        if (tx.Failed) yield break;
+        var signers = tx.WalletSigners().Distinct().OrderBy(s => s, StringComparer.Ordinal).ToList();
+        for (int i = 0; i < signers.Count; i++)
+            for (int j = i + 1; j < signers.Count; j++)
+                yield return new CoSignObs(signers[i], signers[j], tx.Signature, tx.Time);
+    }
+
     /// <summary>First incoming SOL transfer of a wallet among its earliest transactions.</summary>
     public static Funding? FirstFunding(IEnumerable<ParsedTx> earliestFirst, string wallet)
     {
@@ -149,7 +156,7 @@ static class Extract
         {
             if (tx.Failed) continue;
             var m = tx.SolMoves.Where(x => x.To == wallet && x.From != wallet && x.Lamports >= 1_000_000).OrderByDescending(x => x.Lamports).FirstOrDefault();
-            if (m is not null) return new Funding(wallet, m.From, m.Sol, tx.Time, tx.Signature);
+            if (m is not null) return new Funding(wallet, m.From, m.Sol, tx.HasTime ? tx.Time : null, tx.Signature);
         }
         return null;
     }

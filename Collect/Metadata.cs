@@ -1,9 +1,8 @@
 using System.Text.Json;
 using System.Text.RegularExpressions;
 using DevTrace.Helius;
-using DevTrace.Util;
 
-namespace DevTrace.Analysis;
+namespace DevTrace.Collect;
 
 sealed record AssetInfo(string Id, string? Name, string? Symbol, string? Uri, string? Description, string? Image, string? ExternalUrl,
     double? Supply, int? Decimals, double? PriceUsd);

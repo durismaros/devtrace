@@ -16,7 +16,7 @@
 
 <br/>
 
-[**Overview**](#overview) · [**Features**](#features) · [**Quick Start**](#quick-start) · [**Usage**](#usage) · [**Output**](#output) · [**How It Works**](#how-it-works) · [**License**](#license)
+[**Overview**](#overview) · [**Features**](#features) · [**Quick Start**](#quick-start) · [**Usage**](#usage) · [**Output**](#output) · [**How It Works**](#how-it-works) · [**Testing**](#testing) · [**License**](#license)
 
 <br/>
 
@@ -26,18 +26,17 @@
 
 ## Overview
 
-Give **DevTrace** a wallet that creates tokens (a "dev"). It downloads the dev's history, every token it launched, the first trades of each token and the funders of the wallets involved. Then it writes a report on how the operation works, who is behind it, and who loses money to it.
+Give **DevTrace** a wallet that creates tokens (a "dev"). It downloads the dev's history, every token it launched, the first trades of each token and the funding of every wallet involved. Then it writes a report that shows how the operation works, who is behind it, and who loses money to it.
 
 | Question | Answered by |
 |---|---|
-| How did it start? | Funding chain, first transactions, weekly ramp-up |
-| How does it launch? | Cadence, hours, dev-buy tiers, transaction fingerprint |
+| How did it start? | Funding chain, first launch, weekly ramp-up |
+| How does it launch? | Cadence, hours, dev-buy tiers, programs, fees |
 | How are tokens chosen? | Names, X posts, post-to-launch delay, re-used images |
-| What happens to the tokens? | Peak market cap, buyers, lifetime, migrations |
-| Who buys? | Operator wallets with evidence, outside sniper bots |
-| How are the wallets linked? | Funders, shared funders, transfers, money flows |
-| Whose launcher is it? | Fee-wallet trace and the other wallets using it |
-| Who profits? | Dev result, operator and outsider results |
+| Who buys? | Bundlers, support wallets, operators, outside bots |
+| How are the wallets linked? | Co-signatures, funding through relays, transfers |
+| Whose launcher is it? | Fee-wallet trace, other users, fees returning to the dev |
+| Who profits? | Dev result, balance check, losses per group |
 
 > **Every claim comes with its evidence.** Each wallet's role lists the on-chain links behind it, so the report can be checked transaction by transaction.
 
@@ -45,10 +44,10 @@ Give **DevTrace** a wallet that creates tokens (a "dev"). It downloads the dev's
 
 ## Features
 
-- **Launch detection.** Finds every token the dev created. pump.fun `create` and `create_v2` instructions are decoded for name, ticker and metadata.
-- **Operator cluster.** Links wallets to the dev through co-signed launches, funding and transfers, and separates them from outside sniper bots.
-- **Launcher tracing.** Finds the launcher tool's fee wallet and every other wallet that launches with it.
-- **Router-independent trades.** Trades are read from balance changes, so they work for Axiom, Photon, Jupiter or direct buys, and for non-SOL quote tokens.
+- **Cluster detection.** Co-signed transactions, relay-aware funding sources and direct transfers link wallets. Their behaviour then sorts them into bundlers, support wallets and operators.
+- **Launcher tracing.** Finds the tool's fee wallet, every wallet that uses it, whether it is private, and whether its fees flow back to the dev.
+- **Full economics.** The dev's result over its whole history, checked against its current balance, plus each group's result inside the trading windows.
+- **Robust pricing.** Works with any router and with non-SOL quote tokens. A median filter stops a single mispriced trade from setting a token's peak.
 - **Cached and resumable.** Every download is stored locally and shared between investigations. Interrupted runs resume, and reports can be rebuilt with no API calls.
 
 ---
@@ -78,7 +77,7 @@ dotnet run -c Release -- [run|report] <DEV_WALLET> [options]
 | Command | What it does |
 |---|---|
 | `run` *(default)* | Downloads what is missing, then writes the report |
-| `report` | Rebuilds the report from the cache: no API calls |
+| `report` | Rebuilds the report from the cache: no API calls, no key needed |
 
 **Common recipes**
 
@@ -100,7 +99,7 @@ dotnet run -c Release -- report <DEV_WALLET>
 | `--key <KEY>` | `$HELIUS_API_KEY` | Helius API key |
 | `--max-tokens <N>` | all | Analyse only the N most recent launches |
 | `--token-tx <N>` | 300 | Transactions per token, from its creation |
-| `--deep <N>` | 3 | Full histories of the N biggest operator wallets |
+| `--deep <N>` | 3 | Full histories of the N biggest cluster wallets |
 | `--max-funding <N>` | 80 | Wallets whose first funder is looked up |
 | `--funding-depth <N>` | 2 | Funder-of-funder levels traced |
 | `--max-tx <N>` | 150,000 | Cap for a single wallet's history |
@@ -119,7 +118,7 @@ dotnet run -c Release -- report <DEV_WALLET>
 
 **Cost.** DevTrace uses Helius `getTransactionsForAddress` at 10 credits per 100 transactions. A dev with a few thousand launches typically costs **40,000–120,000 credits**, well within the free plan's 1M a month. The estimate is printed before the expensive part starts. Without that method on your plan, DevTrace falls back to standard RPC (about 1 credit per transaction).
 
-**Labels.** Exchange names that Helius doesn't know can go in `data/labels.csv`, one `address,label` per line. Wallets funded by a labelled exchange are not linked to each other.
+**Labels.** Common exchange hot wallets (Binance, KuCoin, Bybit, Gate, Kraken) and Axiom Rewards are built in. Add more to `data/labels.csv`, one `address,label` per line. Wallets funded by an exchange are not linked to each other.
 
 ---
 
@@ -130,7 +129,7 @@ Everything is written to `data/<DEV_WALLET>/`:
 | File | Contents |
 |---|---|
 | `report.md` | The full report, with tables and a link graph |
-| `wallets.csv` | Every buyer: role, score, evidence, timing, PnL, funder |
+| `wallets.csv` | Every buyer: role, score, evidence, timing, PnL, funder and real source |
 | `launches.csv` | Every token: metadata, socials, dev buy, dev PnL, peak market cap |
 | `trades.csv` | Every buy and sell in the trading windows |
 | `graph.dot` | Link graph, rendered with `dot -Tsvg graph.dot -o graph.svg` |
@@ -142,10 +141,12 @@ Everything is written to `data/<DEV_WALLET>/`:
 
 | File | Contents |
 |---|---|
-| `funding.csv` | First funder of every examined wallet |
-| `transfers.csv` | SOL/USDC transfers of the dev and the deep-scanned operator wallets |
+| `funding.csv` | First funder of every examined wallet, its real source and relays skipped |
+| `common_control.csv` | Wallet pairs that signed the same transactions |
+| `payment_recipients.csv` | Wallets the dev pays around launches: launcher fee or dev-buy routing |
+| `transfers.csv` | SOL/USDC transfers of the dev and the deep-scanned cluster wallets |
 | `token_moves.csv` | Launch tokens moved between wallets without a sale |
-| `launcher_users.csv` | Every wallet that paid the launcher fee wallet, and how many tokens it launched |
+| `launcher_users.csv` | Every wallet that paid the launcher fee wallet, and whether it only sent dust |
 
 </details>
 
@@ -153,18 +154,42 @@ Everything is written to `data/<DEV_WALLET>/`:
 
 ## How It Works
 
+Wallets are linked by hard on-chain evidence: **co-signed transactions** (strongest: one party holds both keys), **funding** with one-time relay wallets skipped, **direct transfers**, **buying inside the creation transaction**, or paying a **private launcher's** fee wallet. Linked wallets with a score of at least 3 are then sorted by behaviour:
+
 | Role | Rule |
 |---|---|
-| **Operator** | An on-chain link to the dev or another operator (co-signed launch, buying inside the creation transaction, paying a private launcher's fee wallet, funding, a shared non-exchange funder, direct transfers) and a score of at least 3. |
-| **Likely operator** | Behaviour only: buys within about 2 slots of creation in many launches, fixed size, sells with the dev, profitable. |
-| **Recurring bot** | Buys many launches with no link, usually at a loss. |
+| **Bundler** | Buys within 1 slot of creation (median) in at least 5% of launches |
+| **Support** | In at least 10 tokens; buys after the dev's first sell in at least 60% of them. Absorbs the dev's exit. |
+| **Operator** | Any other linked wallet |
+| **Likely operator** | Behaviour only, no on-chain link |
+| **Recurring bot** | Many launches, no link, usually at a loss |
 
-**Guards against false links.** A launcher fee paid by more than 15 different buyers is treated as a public platform fee. A funder of 8 or more examined wallets, or one labelled as an exchange, does not link wallets.
+<details>
+<summary><b>Thresholds and safeguards</b></summary>
 
-**Post-to-launch delay.** X post IDs contain their creation time, so the delay between a linked post and the launch is exact.
+<br/>
+
+| Rule | Value |
+|---|---|
+| Hub signer, ignored for co-signatures | Co-signs with more than 20 wallets |
+| Relay wallet, skipped in funding | ≤ 6 transactions, passes on ≥ 90% within 15 minutes, up to 3 hops |
+| Funding hub, does not link wallets | Funded 8 or more examined wallets, or labelled as an exchange |
+| Public platform fee (without a fee-wallet trace) | Paid by more than 15 traders |
+| Private launcher | 5 or fewer real launchers, or 95% of launches by the top 5 |
+| Dust payer, ignored | Paid less than 0.001 SOL in total |
+| Dev-buy routing | Median ≥ 0.5 SOL, inside or within 5 s of the creation tx in ≥ 60% of cases |
+| Peak market cap | Trades ≥ 0.05 SOL and ≥ 0.0001% of supply, 5-trade median filter |
+
+</details>
 
 > [!NOTE]
 > Each token's trading is analysed for its first `--token-tx` transactions; the dev's own result always comes from its full history. Off-chain coordination is invisible, and a "likely operator" is a lead, not proof. The report is an analysis aid, not legal or financial advice.
+
+---
+
+## Testing
+
+The `test/` folder holds a synthetic dataset with planted bundlers, support wallets, relays, a routing wallet, dust payers and co-signed transactions, plus a local Helius mock. See [`test/README.md`](test/README.md) for how to run it.
 
 <details>
 <summary><b>Troubleshooting</b></summary>
@@ -173,9 +198,10 @@ Everything is written to `data/<DEV_WALLET>/`:
 
 | Problem | Fix |
 |---|---|
-| `Missing Helius API key` | Set `HELIUS_API_KEY` or pass `--key`. |
+| `Missing Helius API key` | Set `HELIUS_API_KEY` or pass `--key`. `report` needs no key. |
 | `getTransactionsForAddress is not available` | DevTrace falls back to standard RPC automatically. Lower `--max-tokens` / `--token-tx` to save credits. |
 | `Nothing cached for this wallet` | `report` only reads the cache. Run without `report` first. |
+| A shared funder looks like an exchange | Add it to `data/labels.csv`, then run `report` again. |
 | Anything else | Run with `DEVTRACE_DEBUG=1` for full error details. |
 
 </details>

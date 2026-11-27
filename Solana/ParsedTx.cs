@@ -20,6 +20,8 @@ sealed class ParsedTx
     /// <summary>Position inside the block (only known from getTransactionsForAddress; -1 otherwise).</summary>
     public int Index { get; init; } = -1;
     public DateTimeOffset Time { get; init; }
+    /// <summary>False for very old transactions without a block time (Time is then the Unix epoch).</summary>
+    public bool HasTime { get; init; }
     public bool Failed { get; init; }
     public long FeeLamports { get; init; }
     public string FeePayer { get; init; } = "";
@@ -59,6 +61,16 @@ sealed class ParsedTx
 
     public bool IsSigner(string address) => Signers.Contains(address);
 
+    /// <summary>
+    /// Signers that are wallets: excludes keypairs created in this transaction (new mints, new accounts).
+    /// Two or more of them in one transaction means one party holds all their keys.
+    /// </summary>
+    public IEnumerable<string> WalletSigners()
+    {
+        var created = SolMoves.Where(m => m.CreatesAccount).Select(m => m.To).Concat(InitializedMints.Select(m => m.Mint)).ToHashSet();
+        return Signers.Where(s => !created.Contains(s));
+    }
+
     /// <summary>Top-level SOL transfers sent by <paramref name="from"/> to other wallets (tool fees, tips, payments), excluding account creation.</summary>
     public IEnumerable<SolMove> TopLevelPaymentsFrom(string from) =>
         SolMoves.Where(m => m.TopLevel && !m.CreatesAccount && m.From == from && m.To != from);
@@ -85,6 +97,7 @@ sealed class ParsedTx
             Slot = root.Long("slot"),
             Index = (int)root.Long("transactionIndex", -1),
             Time = DateTimeOffset.FromUnixTimeSeconds(root.Long("blockTime")),
+            HasTime = root.Long("blockTime") > 0,
             Failed = meta.Value.Has("err"),
             FeeLamports = meta.Value.Long("fee"),
             FeePayer = keys.Count > 0 ? keys[0].Key : "",

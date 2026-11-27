@@ -63,5 +63,31 @@ static class Known
         "DttWaMuVvTiduZRnguLF7jNxTgiMBZ1hyAumKUiL2KRL", "3AVi9Tg9Uo68tJfuvoKvqKNWKkC5wPdSSdeBnizKZ6jT",
     };
 
+    /// <summary>
+    /// Built-in address labels (verified on Solscan). Exchanges matter most: a shared exchange funder is not a link between wallets.
+    /// Extend with data/labels.csv or --labels.
+    /// </summary>
+    public static readonly Dictionary<string, string> Labels = new()
+    {
+        ["5tzFkiKscXHK5ZXCGbXZxdw7gTjjD1mBwuoFbhUvuAi9"] = "Binance 2",
+        ["BmFdpraQhkiDQE6SnfG5omcA1VwzqfXrwtNYBwWTymy6"] = "KuCoin",
+        ["iGdFcQoyR2MwbXMHQskhmNsqddZ6rinsipHc4TNSdwu"] = "Bybit Wallet 10",
+        ["u6PJ8DtQuPFnfmwHbGFULQ4u4EgjDiyYKjVEsynXq2w"] = "Gate Hot Wallet",
+        ["6LY1JzAFVZsP2a2xKrtU6znQMQ5h4i7tocWdgrkZzkzF"] = "Kraken Hot Wallet",
+        ["AxiomRXZAq1Jgjj9pHmNqVP7Lhu67wLXZJZbaK87TTSk"] = "Axiom Rewards",
+    };
+
+    static readonly string[] ExchangeNames = { "exchange", "Binance", "Bybit", "Coinbase", "Kraken", "OKX", "KuCoin", "Gate", "MEXC", "Bitget", "HTX", "Crypto.com", "Bitfinex", "Bitstamp", "Robinhood" };
+
+    static readonly System.Text.RegularExpressions.Regex ExchangePattern = new(
+        @"\b(" + string.Join("|", ExchangeNames.Select(System.Text.RegularExpressions.Regex.Escape)) + @")\b",
+        System.Text.RegularExpressions.RegexOptions.IgnoreCase | System.Text.RegularExpressions.RegexOptions.Compiled);
+
+    /// <summary>True when the label names an exchange as a whole word ("Gate Hot Wallet", not "Delegate").</summary>
+    public static bool LooksLikeExchange(string label) => ExchangePattern.IsMatch(label);
+
+    /// <summary>Labels of platforms that pay trading rewards/cashback.</summary>
+    public static bool LooksLikeRewards(string label) => label.Contains("reward", StringComparison.OrdinalIgnoreCase) || label.Contains("cashback", StringComparison.OrdinalIgnoreCase);
+
     public static string ProgramName(string id) => ProgramNames.TryGetValue(id, out var n) ? n : Util.Fmt.Short(id);
 }
