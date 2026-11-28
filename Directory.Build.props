@@ -1,0 +1,19 @@
+<Project>
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <!-- Run on the newest installed runtime when .NET 8 itself is not installed. -->
+    <RollForward>Major</RollForward>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <InvariantGlobalization>true</InvariantGlobalization>
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
+    <Deterministic>true</Deterministic>
+    <Version>1.2.0</Version>
+    <Authors>Maroš Ďuriš</Authors>
+    <Product>DevTrace</Product>
+    <Copyright>Copyright (c) 2026 Maroš Ďuriš</Copyright>
+    <PackageLicenseExpression>MIT</PackageLicenseExpression>
+    <Description>Investigates Solana token-launching wallets: launches, buyers, bundler/operator clusters, funding links and economics.</Description>
+  </PropertyGroup>
+</Project>

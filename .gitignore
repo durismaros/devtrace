@@ -1,3 +1,18 @@
+# Build output
 bin/
 obj/
+dist/
+TestResults/
+*.user
+*.suo
+
+# Investigation data and cache (can be large and is specific to your runs)
 data/
+
+# IDEs and OS files
+.vs/
+.vscode/
+.idea/
+*.swp
+.DS_Store
+Thumbs.db

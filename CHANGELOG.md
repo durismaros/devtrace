@@ -6,6 +6,47 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## 1.2.0 — 2026-11-28
+
+Quality and safety release: a tested, CI-checked codebase, a machine-readable summary, and hardening against untrusted token data.
+
+### Added
+
+- `summary.json` output with the headline results: launches, cluster wallets by role, economics, launcher verdict and Helius usage.
+- `--out <DIR>` option to choose the output folder.
+- `--version` flag and `--option=value` syntax for all options.
+- Unit test suite (xUnit) covering decoding, pricing, classification inputs, options, caching and formatting.
+- End-to-end test script covering offline reports, `getTransactionsForAddress` and the standard-RPC fallback against a local Helius mock.
+- GitHub Actions CI running the build, unit tests and end-to-end tests.
+- [Methodology](docs/methodology.md) document with every rule and threshold.
+
+### Changed
+
+- Project layout reorganized into `src/`, `tests/` and `docs/`, with a solution file and shared build settings.
+- Command-line errors now name the problem (unknown option, missing or out-of-range value, invalid address) and exit with code `2`. `--help` exits with `0`.
+- Wallet addresses are validated as real Solana public keys, not by length.
+- `labels.csv` accepts `#` comments and a header row and reports malformed lines. A missing `--labels` file is reported.
+- HTTP 429 responses honour the `Retry-After` header.
+- README rewritten and shortened. Details moved to the methodology document.
+
+### Fixed
+
+- An offline run could take a wallet's first funder from the newest part of a capped history and cache that wrong answer for later runs.
+- Launcher fees deposited to an exchange, which the dev later withdrew from, were reported as fees returning to the dev.
+- An interrupted run could leave a half-written cache file that broke every later run. Cache files are now written atomically, and an unreadable one is rebuilt.
+- Identity labels already paid for were discarded when the Wallet Identity API failed partway through.
+- `HELIUS_RPC_URL` values with their own query string or API key produced an invalid URL.
+- The "First transactions" timeline did not order transactions within the same slot.
+
+### Security
+
+- Token names and descriptions are escaped in the report, so they cannot inject Markdown or HTML.
+- CSV cells that would start a spreadsheet formula are defused.
+- Off-chain metadata is fetched only from public hosts: loopback and private-network addresses are refused, including through redirects and DNS. Responses are capped at 1 MB.
+- The API key is URL-encoded in requests.
+
+---
+
 ## 1.1.0 — 2026-11-28
 
 Accuracy release: proof of common control, relay-aware funding and a reconciled view of who profits.
